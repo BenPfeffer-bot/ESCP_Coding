@@ -5,6 +5,7 @@ Usage:
     python -m src.tests.test_plots_curves
 """
 
+from datetime import date
 from pathlib import Path
 import matplotlib.pyplot as plt
 
@@ -76,7 +77,7 @@ def main():
 
     # Grille combinée
     fig5 = plot_curves_grid(
-        mats, rates, interp, suptitle="US Treasury Yield Curve — 2026-04-07"
+        mats, rates, interp, suptitle=f"US Treasury Yield Curve — {date.today()}"
     )
     out5 = EXPORT_DIR / "00_dashboard_grid.png"
     fig5.savefig(out5)
