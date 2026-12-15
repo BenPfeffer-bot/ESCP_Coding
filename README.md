@@ -4,7 +4,7 @@ A small pricing and risk tool for US rates, built for the coding project at ESCP
 
 **[Open the live app](https://escp-rates-project.streamlit.app/)**
 
-![Par rates, zero rates, discount factors and forwards on 7 April 2026](plots/output/curves/00_dashboard_grid.png)
+![Par rates, zero rates, discount factors and forwards on 15 December 2026](plots/output/curves/00_dashboard_grid.png)
 
 ## What it does
 
@@ -51,7 +51,7 @@ A GitHub Actions job saves a snapshot to `db/cache/yields.db` on weekdays. The h
 ## Limits
 
 - Treasury yields stand in for swap rates. A real desk would use SOFR swap quotes.
-- The bootstrap pays coupons only at the ten quoted maturities, so the gap from 10Y to 20Y counts as a single period. Long zero rates come out too low. On the 15 December 2026 curve, an annual-pay swap prices about 9 bp under the quoted par rate at 10Y, and about 50 bp under at 20Y and 30Y.
+- The bootstrap assumes annual coupons beyond one year, and fills the par rates between quoted maturities with a cubic spline. On the 15 December 2026 curve, an annual-pay swap prices within 1 bp of every quoted par rate from 2Y to 30Y. The gap reaches 1.6 bp at 30Y on some other days. Forwards close to 30Y are unreliable: the spline can push them below zero.
 - One curve both projects and discounts. There are no day-count conventions and no calendars, and the swap is always priced on a coupon date.
 
 ## Code

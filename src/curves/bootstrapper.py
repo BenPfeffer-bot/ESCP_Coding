@@ -7,6 +7,7 @@ On va utiliser la théorie appliqué dans le livre de Wilmott & Jha:
 """
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 from settings import get_logger
 from typing import Tuple
 
@@ -18,6 +19,9 @@ def bootstrap_discount_factors(
 ) -> np.ndarray:
     """
     Bootstrap les discounts factors à partir des taux swap par.
+
+    Coupons are annual. Par rates between two quotes come from a cubic spline.
+    Up to one year there is a single payment, at maturity.
 
     Params:
     - maturities : array — maturités en années, triées croissant
@@ -32,23 +36,22 @@ def bootstrap_discount_factors(
     logger.info(
         f"Démarrage bootstrap DF: maturities={maturities}, par_swap_rates={par_swap_rates}"
     )
-    discount_factors = np.zeros(n)
+    annual_dates = np.arange(1.0, np.floor(maturities[-1]) + 1.0)
+    dates = np.union1d(maturities, annual_dates)
+    # Linear par rates would miss the 30Y quote by 3 bp once zero rates are splined
+    par_rates = CubicSpline(maturities, par_swap_rates)(dates)
 
-    for j in range(n):
-        tau_j = maturities[0] if j == 0 else maturities[j] - maturities[j - 1]
-        r_s = par_swap_rates[j]
-
-        # Somme des coupons actualisés déjà connus
-        pv_coupons_known = 0.0
-        for i in range(j):
-            tau_i = maturities[0] if i == 0 else maturities[i] - maturities[i - 1]
-            pv_coupons_known += r_s * tau_i * discount_factors[i]
-        logger.debug(
-            f"j={j}, tau_j={tau_j}, r_s={r_s}, pv_coupons_known={pv_coupons_known}"
-        )
-        # Résolution du DF courant
-        discount_factors[j] = (1.0 - pv_coupons_known) / (1.0 + r_s * tau_j)
-        logger.info(f"DF[{j}] (T={maturities[j]}) = {discount_factors[j]}")
+    dfs = np.zeros(len(dates))
+    annuity = 0.0
+    last_coupon = 0.0
+    for j, (T, r_s) in enumerate(zip(dates, par_rates)):
+        tau = T - last_coupon
+        dfs[j] = (1.0 - r_s * annuity) / (1.0 + r_s * tau)
+        logger.debug(f"T={T}, r_s={r_s}, annuity={annuity}, DF={dfs[j]}")
+        if tau == 1.0:
+            annuity += dfs[j]
+            last_coupon = T
+    discount_factors = dfs[np.isin(dates, maturities)]
 
     # ajoute un sanity check
     if not np.all(np.diff(discount_factors) < 0):
@@ -114,29 +117,6 @@ def extract_forward_rates(
 
     logger.info(f"Taux forwards calculés: {forward_rates}")
     return forward_mids, forward_rates
-
-
-def validate_bootstrapping(
-    maturities: np.ndarray,
-    par_swap_rates: np.ndarray,
-    discount_factors: np.ndarray,
-    tolerance: float = 1e-10,
-) -> bool:
-    """Vérifie que chaque swap re-price à par (PV = 1)"""
-    logger.info("Validation du bootstrapping...")
-    n = len(maturities)
-    for j in range(n):
-        pv_fixed = 0.0
-        for i in range(j + 1):
-            tau_i = maturities[0] if i == 0 else maturities[i] - maturities[i - 1]
-            pv_fixed += par_swap_rates[j] * tau_i * discount_factors[i]
-        pv_fixed += discount_factors[j]
-        logger.debug(f"Swap {j} | PV_fixed={pv_fixed} (tol={tolerance})")
-        if abs(pv_fixed - 1.0) >= tolerance:
-            logger.warning(f"Échec: swap {j}, PV={pv_fixed}, cible=1.0")
-            return False
-    logger.info("Validation du bootstrapping: SUCCÈS")
-    return True
 
 
 # ===========================================================================

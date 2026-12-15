@@ -14,6 +14,8 @@ from src.curves.bootstrapper import (
     discount_factors_to_zero_rates,
     extract_forward_rates,
 )
+from src.curves.interpolation import YieldCurveInterpolator
+from src.instruments.vanilla_swaps import VanillaSwap
 
 
 class TestBootstrapDiscountFactors:
@@ -71,6 +73,21 @@ class TestBootstrapDiscountFactors:
         dfs_5 = bootstrap_discount_factors(mats_5, rates_5)
 
         assert np.all(dfs_5 < dfs_3), "Higher rates should produce lower DFs"
+
+
+class TestRepricing:
+    """The curve must give back the quotes it was built from."""
+
+    @pytest.mark.parametrize("curve", ["treasury_curve", "upward_curve"])
+    @pytest.mark.parametrize("maturity", [2.0, 3.0, 5.0, 7.0, 10.0, 20.0, 30.0])
+    def test_annual_swap_reprices_to_quote(self, curve, maturity, request):
+        mats, rates = request.getfixturevalue(curve)
+        dfs = bootstrap_discount_factors(mats, rates)
+        interp = YieldCurveInterpolator(mats, dfs, method="cubic_spline")
+        swap = VanillaSwap(notional=1.0, fixed_rate=0.0, maturity=maturity)
+
+        error_bp = (swap.par_rate(interp) - rates[mats == maturity][0]) * 1e4
+        assert abs(error_bp) < 1.0, f"{maturity}Y is off by {error_bp:.2f} bp"
 
 
 class TestDiscountFactorsToZeroRates:
