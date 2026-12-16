@@ -46,6 +46,27 @@ def upward_curve():
 
 
 @pytest.fixture
+def treasury_curve():
+    """Treasury curve stored on 15 December 2026, rounded to 0.1 bp."""
+    maturities = np.array([0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 20.0, 30.0])
+    rates = np.array(
+        [
+            0.04278,
+            0.0455,
+            0.0469,
+            0.0474,
+            0.0472,
+            0.04696,
+            0.048,
+            0.04865,
+            0.053,
+            0.05258,
+        ]
+    )
+    return maturities, rates
+
+
+@pytest.fixture
 def inverted_curve():
     """Courbe inversée (signe de récession)."""
     maturities = np.array([0.25, 1.0, 2.0, 5.0, 10.0, 30.0])
